@@ -1,0 +1,48 @@
+services:
+  mongo:
+    image: mongo:7
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: >
+        mongosh --quiet --eval
+        "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }"
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 5s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  catalog-service:
+    build: .
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8082:8082"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/skillloop_catalog?directConnection=true
+      RABBITMQ_HOST: rabbitmq
+      JWT_JWKS_URI: http://host.docker.internal:8081/.well-known/jwks.json
+      JWT_ROLES_CLAIM: roles
+
+      IDENTITY_URL: http://host.docker.internal:8081
+      REPUTATION_URL: http://host.docker.internal:8083
+      PUBLICATION_CHECKS_ENABLED: "true"
+      EUREKA_URL: http://host.docker.internal:8761/eureka
+      EUREKA_ENABLED: "false"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
