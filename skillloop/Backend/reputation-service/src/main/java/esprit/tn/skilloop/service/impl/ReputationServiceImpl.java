@@ -1,6 +1,9 @@
 package esprit.tn.skilloop.service.impl;
 
+import esprit.tn.skilloop.domain.Avis;
 import esprit.tn.skilloop.domain.Reputation;
+import esprit.tn.skilloop.domain.ReputationLevel;
+import esprit.tn.skilloop.repository.AvisRepository;
 import esprit.tn.skilloop.repository.ReputationRepository;
 import esprit.tn.skilloop.service.ReputationService;
 import org.springframework.http.HttpStatus;
@@ -8,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -15,13 +19,41 @@ import java.util.List;
 public class ReputationServiceImpl implements ReputationService {
 
     private final ReputationRepository reputationRepository;
+    private final AvisRepository avisRepository;
 
-    public ReputationServiceImpl(ReputationRepository reputationRepository) {
+    public ReputationServiceImpl(ReputationRepository reputationRepository, AvisRepository avisRepository) {
         this.reputationRepository = reputationRepository;
+        this.avisRepository = avisRepository;
     }
 
     @Override
     public Reputation create(Reputation reputation) {
+        return reputationRepository.save(reputation);
+    }
+
+    @Override
+    public Reputation recalculate(String userId) {
+        List<Avis> avisList = avisRepository.findByTargetUserId(userId);
+        double averageRating = avisList.stream()
+                .mapToInt(Avis::getRating)
+                .average()
+                .orElse(0.0);
+        int score = (int) Math.round(averageRating * 20);
+        ReputationLevel level = score < 60
+                ? ReputationLevel.NEWCOMER
+                : score < 85 ? ReputationLevel.RELIABLE : ReputationLevel.TOP;
+
+        Reputation reputation = reputationRepository.findByUserId(userId)
+                .orElseGet(() -> {
+                    Reputation newReputation = new Reputation();
+                    newReputation.setUserId(userId);
+                    return newReputation;
+                });
+        reputation.setAverageRating(averageRating);
+        reputation.setReviewsCount(avisList.size());
+        reputation.setScore(score);
+        reputation.setLevel(level);
+        reputation.setUpdatedAt(LocalDateTime.now());
         return reputationRepository.save(reputation);
     }
 

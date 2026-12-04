@@ -10,6 +10,8 @@ public interface ReputationService {
 
     Reputation update(String id, Reputation reputation);
 
+    Reputation recalculate(String userId);
+
     Reputation findById(String id);
 
     List<Reputation> findAll();
