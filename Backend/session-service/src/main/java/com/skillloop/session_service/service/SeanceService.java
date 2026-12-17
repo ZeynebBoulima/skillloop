@@ -1,12 +1,16 @@
 package com.skillloop.session_service.service;
 
+import com.skillloop.session_service.client.dto.PropositionResponse;
+import com.skillloop.session_service.dto.DemandeDepuisPropositionRequest;
 import com.skillloop.session_service.dto.DemandeSeanceRequest;
+import com.skillloop.session_service.dto.ModifierSeanceRequest;
 import com.skillloop.session_service.dto.SeanceResponse;
 import com.skillloop.session_service.entity.EtatSeance;
-import com.skillloop.session_service.entity.Seance;
+import com.skillloop.session_service.entity.SessionEchange;
 import com.skillloop.session_service.exception.ConflitCreneauException;
+import com.skillloop.session_service.exception.OperationInterditeException;
 import com.skillloop.session_service.exception.RessourceIntrouvableException;
-import com.skillloop.session_service.repository.SeanceRepository;
+import com.skillloop.session_service.repository.SessionEchangeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,15 +27,17 @@ public class SeanceService {
     // Les séances dans ces états bloquent réellement le créneau du mentor
     private static final Set<EtatSeance> ETATS_BLOQUANTS =
             EnumSet.of(EtatSeance.ACCEPTEE, EtatSeance.CONFIRMEE, EtatSeance.EN_COURS);
-
-    private final SeanceRepository seanceRepository;
+    private final VerificationUtilisateurService verificationUtilisateur;
+    private final VerificationPropositionService verificationProposition;
+    private final SessionEchangeRepository repository;
 
     public SeanceResponse demander(DemandeSeanceRequest r) {
-        // La création valide déjà : demandeur différent du mentor, fin après début
-        Seance seance = Seance.demander(r.demandeurId(), r.mentorId(), r.titre(),
-                r.description(), r.debut(), r.fin());
-        verifierCreneauLibre(seance);
-        return SeanceResponse.de(seanceRepository.save(seance));
+        verificationUtilisateur.verifierActif(r.demandeurId());
+        verificationUtilisateur.verifierActif(r.mentorId());
+        SessionEchange session = SessionEchange.demander(r.demandeurId(), r.mentorId(),
+                r.titre(), r.description(), r.debut(), r.fin());
+        verifierCreneauLibre(session);
+        return SeanceResponse.de(repository.save(session));
     }
 
     @Transactional(readOnly = true)
@@ -40,61 +46,94 @@ public class SeanceService {
     }
 
     @Transactional(readOnly = true)
-    public List<SeanceResponse> lister(Long utilisateurId) {
-        return seanceRepository.findByDemandeurIdOrMentorId(utilisateurId, utilisateurId)
+    public List<SeanceResponse> lister(String utilisateurId) {
+        return repository.findByDemandeurIdOrMentorId(utilisateurId, utilisateurId)
                 .stream().map(SeanceResponse::de).toList();
     }
 
+    public SeanceResponse modifier(Long id, ModifierSeanceRequest r) {
+        SessionEchange session = trouver(id);
+        session.modifier(r.titre(), r.description(), r.debut(), r.fin());
+        verifierCreneauLibre(session);
+        return SeanceResponse.de(session);
+    }
+
+    public void supprimer(Long id) {
+        SessionEchange session = trouver(id);
+        session.verifierSuppressionPossible();
+        repository.delete(session);
+    }
+
     public SeanceResponse accepter(Long id) {
-        Seance seance = trouver(id);
-        verifierCreneauLibre(seance);   // protège contre deux acceptations qui se chevauchent
-        seance.accepter();
-        return SeanceResponse.de(seance);
+        SessionEchange session = trouver(id);
+        verifierCreneauLibre(session);
+        session.accepter();
+        return SeanceResponse.de(session);
     }
 
     public SeanceResponse confirmer(Long id) {
-        Seance seance = trouver(id);
-        seance.confirmer();             // la Saga (crédits, visio) sera ajoutée plus tard
-        return SeanceResponse.de(seance);
+        SessionEchange session = trouver(id);
+        session.confirmer();
+        return SeanceResponse.de(session);
     }
 
     public SeanceResponse demarrer(Long id) {
-        Seance seance = trouver(id);
-        seance.demarrer();
-        return SeanceResponse.de(seance);
+        SessionEchange session = trouver(id);
+        session.demarrer();
+        return SeanceResponse.de(session);
     }
 
     public SeanceResponse annuler(Long id) {
-        Seance seance = trouver(id);
-        seance.annuler();
-        return SeanceResponse.de(seance);
+        SessionEchange session = trouver(id);
+        session.annuler();
+        return SeanceResponse.de(session);
     }
 
-    public SeanceResponse enregistrerPresence(Long id, Long utilisateurId) {
-        Seance seance = trouver(id);
-        seance.enregistrerPresence(utilisateurId);
-        return SeanceResponse.de(seance);
+    public SeanceResponse enregistrerPresence(Long id, String utilisateurId) {
+        SessionEchange session = trouver(id);
+        session.enregistrerPresence(utilisateurId);
+        return SeanceResponse.de(session);
     }
 
     public SeanceResponse terminer(Long id) {
-        Seance seance = trouver(id);
-        seance.terminer();
-        return SeanceResponse.de(seance);
+        SessionEchange session = trouver(id);
+        session.terminer();
+        return SeanceResponse.de(session);
     }
 
-    private Seance trouver(Long id) {
-        return seanceRepository.findById(id)
+    private SessionEchange trouver(Long id) {
+        return repository.findById(id)
                 .orElseThrow(() -> new RessourceIntrouvableException("Séance introuvable : " + id));
     }
 
-    private void verifierCreneauLibre(Seance seance) {
-        boolean conflit = seanceRepository.existeConflitPourMentor(
-                seance.getMentorId(),
-                seance.getCreneau().getDebut(),
-                seance.getCreneau().getFin(),
+    private void verifierCreneauLibre(SessionEchange session) {
+        boolean conflit = repository.existeConflitPourMentor(
+                session.getMentorId(),
+                session.getCreneau().getDebut(),
+                session.getCreneau().getFin(),
                 ETATS_BLOQUANTS);
         if (conflit) {
             throw new ConflitCreneauException("Le mentor a déjà une séance sur ce créneau");
         }
+    }
+    public SeanceResponse demanderDepuisProposition(DemandeDepuisPropositionRequest r) {
+        PropositionResponse p = verificationProposition.recupererAcceptee(r.propositionMatchingId());
+
+        if (repository.existsByPropositionMatchingIdAndEtatNot(p.id(), EtatSeance.ANNULEE)) {
+            throw new OperationInterditeException(
+                    "Une séance existe déjà pour la proposition " + p.id());
+        }
+
+        verificationUtilisateur.verifierActif(p.demandeurId());
+        verificationUtilisateur.verifierActif(p.mentorId());
+
+        String titre = (r.titre() == null || r.titre().isBlank())
+                ? "Séance : " + p.competence() : r.titre();
+
+        SessionEchange session = SessionEchange.demander(p.demandeurId(), p.mentorId(),
+                titre, r.description(), r.debut(), r.fin());
+        session.setPropositionMatchingId(p.id());
+        verifierCreneauLibre(session);
+        return SeanceResponse.de(repository.save(session));
     }
 }

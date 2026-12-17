@@ -55,4 +55,14 @@ public class GestionnaireErreurs {
         return ResponseEntity.status(statut)
                 .body(ErreurResponse.de(statut.value(), statut.getReasonPhrase(), message, details));
     }
+    // Modification ou suppression interdite dans cet état : 409
+    @ExceptionHandler(OperationInterditeException.class)
+    public ResponseEntity<ErreurResponse> operationInterdite(OperationInterditeException e) {
+        return reponse(HttpStatus.CONFLICT, e.getMessage(), List.of());
+    }
+    // Un autre service ne répond pas : 503
+    @ExceptionHandler(ServiceIndisponibleException.class)
+    public ResponseEntity<ErreurResponse> indisponible(ServiceIndisponibleException e) {
+        return reponse(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), List.of());
+    }
 }
