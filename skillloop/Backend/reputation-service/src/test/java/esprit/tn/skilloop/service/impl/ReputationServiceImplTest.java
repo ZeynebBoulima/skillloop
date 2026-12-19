@@ -77,6 +77,28 @@ class ReputationServiceImplTest {
     }
 
     @Test
+    void recalculateResetsMetricsWhenLastAvisIsGoneAndKeepsCompletedSessions() {
+        Reputation existing = new Reputation();
+        existing.setUserId("target");
+        existing.setAverageRating(4.5);
+        existing.setReviewsCount(2);
+        existing.setCompletedSessions(7);
+        existing.setScore(90);
+        existing.setLevel(ReputationLevel.TOP);
+        when(avisRepository.findByTargetUserId("target")).thenReturn(List.of());
+        when(reputationRepository.findByUserId("target")).thenReturn(Optional.of(existing));
+        when(reputationRepository.save(existing)).thenReturn(existing);
+
+        Reputation reputation = reputationService.recalculate("target");
+
+        assertEquals(0.0, reputation.getAverageRating());
+        assertEquals(0, reputation.getReviewsCount());
+        assertEquals(0, reputation.getScore());
+        assertEquals(ReputationLevel.NEWCOMER, reputation.getLevel());
+        assertEquals(7, reputation.getCompletedSessions());
+    }
+
+    @Test
     void recordCompletedSessionIncrementsCountWithoutChangingReviewMetrics() {
         Reputation existing = new Reputation();
         existing.setUserId("target");
