@@ -2,6 +2,7 @@ package esprit.tn.skilloop.web.controller;
 
 import esprit.tn.skilloop.domain.Reputation;
 import esprit.tn.skilloop.service.ReputationService;
+import esprit.tn.skilloop.web.dto.ReputationDetailsResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,6 +35,11 @@ public class ReputationController {
     @GetMapping("/{id}")
     public Reputation findById(@PathVariable String id) {
         return reputationService.findById(id);
+    }
+
+    @GetMapping("/{userId}/details")
+    public ReputationDetailsResponse getDetails(@PathVariable String userId) {
+        return reputationService.getDetails(userId);
     }
 
     @PostMapping

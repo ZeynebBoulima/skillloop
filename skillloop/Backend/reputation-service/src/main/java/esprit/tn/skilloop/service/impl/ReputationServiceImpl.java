@@ -6,6 +6,7 @@ import esprit.tn.skilloop.domain.ReputationLevel;
 import esprit.tn.skilloop.repository.AvisRepository;
 import esprit.tn.skilloop.repository.ReputationRepository;
 import esprit.tn.skilloop.service.ReputationService;
+import esprit.tn.skilloop.web.dto.ReputationDetailsResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,6 +70,35 @@ public class ReputationServiceImpl implements ReputationService {
         reputation.setCompletedSessions(reputation.getCompletedSessions() + 1);
         reputation.setUpdatedAt(LocalDateTime.now());
         return reputationRepository.save(reputation);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ReputationDetailsResponse getDetails(String userId) {
+        Reputation reputation = reputationRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Réputation introuvable pour l'utilisateur : " + userId));
+
+        List<ReputationDetailsResponse.Review> reviews =
+                avisRepository.findByTargetUserIdOrderByCreatedAtDesc(userId).stream()
+                        .map(avis -> new ReputationDetailsResponse.Review(
+                                avis.getId(),
+                                avis.getSessionId(),
+                                avis.getAuthorId(),
+                                avis.getRating(),
+                                avis.getComment(),
+                                avis.getCreatedAt()))
+                        .toList();
+
+        return new ReputationDetailsResponse(
+                reputation.getUserId(),
+                reputation.getAverageRating(),
+                reputation.getReviewsCount(),
+                reputation.getCompletedSessions(),
+                reputation.getScore(),
+                reputation.getLevel(),
+                reputation.getUpdatedAt(),
+                reviews);
     }
 
     @Override

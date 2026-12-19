@@ -8,4 +8,6 @@ import java.util.List;
 public interface AvisRepository extends JpaRepository<Avis, String> {
 
     List<Avis> findByTargetUserId(String targetUserId);
+
+    List<Avis> findByTargetUserIdOrderByCreatedAtDesc(String targetUserId);
 }
