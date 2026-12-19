@@ -65,4 +65,9 @@ public class GestionnaireErreurs {
     public ResponseEntity<ErreurResponse> indisponible(ServiceIndisponibleException e) {
         return reponse(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), List.of());
     }
+    // L'utilisateur n'a pas le droit de faire cette action : 403
+    @ExceptionHandler(AccesRefuseException.class)
+    public ResponseEntity<ErreurResponse> accesRefuse(AccesRefuseException e) {
+        return reponse(HttpStatus.FORBIDDEN, e.getMessage(), List.of());
+    }
 }

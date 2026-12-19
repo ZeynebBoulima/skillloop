@@ -1,0 +1,43 @@
+
+services:
+  session-db:
+    image: postgres:16
+    container_name: session-db
+    environment:
+      POSTGRES_DB: session_db
+      POSTGRES_USER: session_user
+      POSTGRES_PASSWORD: session_pass
+    ports:
+      - "5433:5432"
+    volumes:
+      - session-db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5673:5672"      # Communication entre les services
+      - "15673:15672"    # Interface web
+    restart: unless-stopped
+
+  session-service:
+    build: .
+    container_name: session-service
+    depends_on:
+      - session-db
+      - rabbitmq
+    restart: on-failure
+    ports:
+      - "8084:8084"
+    environment:
+      DB_URL: jdbc:postgresql://session-db:5432/session_db
+      DB_USER: session_user
+      DB_PASSWORD: session_pass
+      RABBITMQ_HOST: rabbitmq
+      USER_SERVICE_URL: http://host.docker.internal:3000
+      MATCHING_SERVICE_URL: http://host.docker.internal:8083
+      JWT_SECRET: ${JWT_SECRET:-cle-secrete-de-test-skillloop-0123456789-abcdef}
+
+volumes:
+  session-db-data:

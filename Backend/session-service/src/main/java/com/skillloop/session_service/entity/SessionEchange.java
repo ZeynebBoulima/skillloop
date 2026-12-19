@@ -13,6 +13,7 @@ import java.util.List;
 @Entity
 @Table(name = "sessions_echange")
 @Getter @Setter @NoArgsConstructor
+
 public class SessionEchange {
 
     @Id
@@ -133,5 +134,14 @@ public class SessionEchange {
                     "Seule une séance DEMANDEE ou ANNULEE peut être supprimée (état actuel : "
                             + etat + "). Utilisez l'annulation.");
         }
+    }
+    @Setter(AccessLevel.NONE)
+    @Column(name = "lien_visio", length = 255)
+    private String lienVisio;
+    public void attribuerLienVisio(String lien) {
+        if (this.etat != EtatSeance.CONFIRMEE) {
+            throw new RegleMetierException("Le lien de visio n'est créé qu'à la confirmation");
+        }
+        this.lienVisio = lien;
     }
 }

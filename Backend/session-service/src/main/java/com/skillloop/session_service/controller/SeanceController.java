@@ -1,6 +1,9 @@
 package com.skillloop.session_service.controller;
 
-import com.skillloop.session_service.dto.*;
+import com.skillloop.session_service.dto.DemandeDepuisPropositionRequest;
+import com.skillloop.session_service.dto.DemandeSeanceRequest;
+import com.skillloop.session_service.dto.ModifierSeanceRequest;
+import com.skillloop.session_service.dto.SeanceResponse;
 import com.skillloop.session_service.service.SeanceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,14 +26,33 @@ public class SeanceController {
         return ResponseEntity.created(URI.create("/api/seances/" + creee.id())).body(creee);
     }
 
+    @PostMapping("/depuis-proposition")
+    public ResponseEntity<SeanceResponse> demanderDepuisProposition(
+            @Valid @RequestBody DemandeDepuisPropositionRequest requete) {
+        SeanceResponse creee = service.demanderDepuisProposition(requete);
+        return ResponseEntity.created(URI.create("/api/seances/" + creee.id())).body(creee);
+    }
+
     @GetMapping("/{id}")
     public SeanceResponse consulter(@PathVariable Long id) {
         return service.consulter(id);
     }
 
+    // Les séances de l'utilisateur connecté
     @GetMapping
-    public List<SeanceResponse> lister(@RequestParam String utilisateurId) {
-        return service.lister(utilisateurId);
+    public List<SeanceResponse> lister() {
+        return service.lister();
+    }
+
+    @PutMapping("/{id}")
+    public SeanceResponse modifier(@PathVariable Long id, @Valid @RequestBody ModifierSeanceRequest requete) {
+        return service.modifier(id, requete);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> supprimer(@PathVariable Long id) {
+        service.supprimer(id);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/accepter")
@@ -48,9 +70,10 @@ public class SeanceController {
         return service.demarrer(id);
     }
 
+    // L'utilisateur connecté confirme sa propre présence
     @PostMapping("/{id}/presence")
-    public SeanceResponse presence(@PathVariable Long id, @Valid @RequestBody PresenceRequest requete) {
-        return service.enregistrerPresence(id, requete.utilisateurId());
+    public SeanceResponse presence(@PathVariable Long id) {
+        return service.enregistrerPresence(id);
     }
 
     @PostMapping("/{id}/terminer")
@@ -61,22 +84,5 @@ public class SeanceController {
     @PostMapping("/{id}/annuler")
     public SeanceResponse annuler(@PathVariable Long id) {
         return service.annuler(id);
-    }
-    @PutMapping("/{id}")
-    public SeanceResponse modifier(@PathVariable Long id,
-                                   @Valid @RequestBody ModifierSeanceRequest requete) {
-        return service.modifier(id, requete);
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> supprimer(@PathVariable Long id) {
-        service.supprimer(id);
-        return ResponseEntity.noContent().build();   // 204
-    }
-    @PostMapping("/depuis-proposition")
-    public ResponseEntity<SeanceResponse> demanderDepuisProposition(
-            @Valid @RequestBody DemandeDepuisPropositionRequest requete) {
-        SeanceResponse creee = service.demanderDepuisProposition(requete);
-        return ResponseEntity.created(URI.create("/api/seances/" + creee.id())).body(creee);
     }
 }

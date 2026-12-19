@@ -30,4 +30,13 @@ public interface SessionEchangeRepository extends JpaRepository<SessionEchange, 
                                     @Param("fin") LocalDateTime fin,
                                     @Param("etats") Collection<EtatSeance> etats);
     boolean existsByPropositionMatchingIdAndEtatNot(String propositionMatchingId, EtatSeance etat);
+    @Query("""
+    select s from SessionEchange s
+    where (s.demandeurId = :id or s.mentorId = :id)
+      and s.etat in :etats
+      and s.creneau.debut > :maintenant
+    """)
+    List<SessionEchange> trouverAVenirDe(@Param("id") String utilisateurId,
+                                         @Param("etats") Collection<EtatSeance> etats,
+                                         @Param("maintenant") LocalDateTime maintenant);
 }

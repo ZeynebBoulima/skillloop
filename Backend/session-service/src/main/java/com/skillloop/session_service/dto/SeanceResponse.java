@@ -14,6 +14,7 @@ public record SeanceResponse(
         String titre,
         String description,
         EtatSeance etat,
+        String lienVisio,
         LocalDateTime dateCreation,
         LocalDateTime debut,
         LocalDateTime fin,
@@ -22,8 +23,8 @@ public record SeanceResponse(
     public static SeanceResponse de(SessionEchange s) {
         return new SeanceResponse(
                 s.getId(), s.getDemandeurId(), s.getMentorId(), s.getPropositionMatchingId(),
-                s.getTitre(), s.getDescription(), s.getEtat(), s.getDateCreation(),
-                s.getCreneau().getDebut(), s.getCreneau().getFin(),
+                s.getTitre(), s.getDescription(), s.getEtat(), s.getLienVisio(),
+                s.getDateCreation(), s.getCreneau().getDebut(), s.getCreneau().getFin(),
                 s.getConfirmations().stream().map(ParticipantResponse::de).toList());
     }
 }
