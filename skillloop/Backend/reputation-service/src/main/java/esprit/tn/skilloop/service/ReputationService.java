@@ -12,6 +12,8 @@ public interface ReputationService {
 
     Reputation recalculate(String userId);
 
+    Reputation recordCompletedSession(String userId);
+
     Reputation findById(String id);
 
     List<Reputation> findAll();

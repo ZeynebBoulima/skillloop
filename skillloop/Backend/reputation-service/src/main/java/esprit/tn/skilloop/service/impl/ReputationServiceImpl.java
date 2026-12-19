@@ -58,6 +58,20 @@ public class ReputationServiceImpl implements ReputationService {
     }
 
     @Override
+    public Reputation recordCompletedSession(String userId) {
+        Reputation reputation = reputationRepository.findByUserId(userId)
+                .orElseGet(() -> {
+                    Reputation newReputation = new Reputation();
+                    newReputation.setUserId(userId);
+                    newReputation.setLevel(ReputationLevel.NEWCOMER);
+                    return newReputation;
+                });
+        reputation.setCompletedSessions(reputation.getCompletedSessions() + 1);
+        reputation.setUpdatedAt(LocalDateTime.now());
+        return reputationRepository.save(reputation);
+    }
+
+    @Override
     public Reputation update(String id, Reputation updatedReputation) {
         Reputation reputation = findById(id);
         reputation.setUserId(updatedReputation.getUserId());

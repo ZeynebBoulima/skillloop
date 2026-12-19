@@ -69,6 +69,45 @@ class ReputationServiceImplTest {
         assertEquals(ReputationLevel.NEWCOMER, reputation.getLevel());
     }
 
+    @Test
+    void recordCompletedSessionIncrementsCountWithoutChangingReviewMetrics() {
+        Reputation existing = new Reputation();
+        existing.setUserId("target");
+        existing.setCompletedSessions(2);
+        existing.setAverageRating(4.5);
+        existing.setReviewsCount(3);
+        existing.setScore(90);
+        existing.setLevel(ReputationLevel.TOP);
+        when(reputationRepository.findByUserId("target")).thenReturn(Optional.of(existing));
+        when(reputationRepository.save(existing)).thenReturn(existing);
+
+        Reputation reputation = reputationService.recordCompletedSession("target");
+
+        assertEquals(3, reputation.getCompletedSessions());
+        assertEquals(4.5, reputation.getAverageRating());
+        assertEquals(3, reputation.getReviewsCount());
+        assertEquals(90, reputation.getScore());
+        assertEquals(ReputationLevel.TOP, reputation.getLevel());
+        assertNotNull(reputation.getUpdatedAt());
+    }
+
+    @Test
+    void recordCompletedSessionCreatesDefaultReputationWhenMissing() {
+        when(reputationRepository.findByUserId("target")).thenReturn(Optional.empty());
+        when(reputationRepository.save(any(Reputation.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Reputation reputation = reputationService.recordCompletedSession("target");
+
+        assertEquals("target", reputation.getUserId());
+        assertEquals(1, reputation.getCompletedSessions());
+        assertEquals(0.0, reputation.getAverageRating());
+        assertEquals(0, reputation.getReviewsCount());
+        assertEquals(0, reputation.getScore());
+        assertEquals(ReputationLevel.NEWCOMER, reputation.getLevel());
+        assertNotNull(reputation.getUpdatedAt());
+    }
+
     private Avis avis(int rating) {
         Avis avis = new Avis();
         avis.setRating(rating);
